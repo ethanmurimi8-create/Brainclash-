@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="description" content="Brainclash - Play competitive 1v1 blitz and 4-player stage trivia online. Climb permanent Elo to Master and Grandmaster, compete in Ranked placements, and win prizes." />
+<title>Brainclash - Play Competitive Trivia Online</title>
+<style>
+  :root {
+    --bg-main: #302e2b;
+    --bg-sidebar: #262421;
+    --bg-card: #211f1c;
+    --bg-elevated: #383531;
+    --accent-green: #81b64c;
+    --accent-green-hover: #95cc5c;
+    --brilliant-blue: #26c2a3;
+    --text-main: #ffffff;
+    --text-muted: #b3b1ae;
+    --border: #403d39;
+    --gold: #f5b942;
+    --ruby: #e03e52;
+    --diamond: #38bdf8;
+    --silver: #cbd5e1;
+    --bronze: #cd7f32;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { background: var(--bg-main); color: var(--text-main); min-height: 100vh; display: flex; flex-direction: column; }
+  @media (min-width: 768px) { body { flex-direction: row; } }
+  button { cursor: pointer; border: none; border-radius: 6px; font-weight: 700; transition: 0.15s ease; }
+  input, select { background: var(--bg-main); border: 1px solid var(--border); color: #fff; padding: 12px; border-radius: 6px; width: 100%; font-size: 16px; }
+
+  /* Login Gate */
+  #login-gate {
+    width: 100%; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at top, #3c3934 0%, #1e1c1a 100%); padding: 20px;
+  }
+  .auth-box {
+    background: var(--bg-sidebar); border: 1px solid var(--border); border-radius: 12px;
+    padding: 28px; max-width: 420px; width: 100%; text-align: center; box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+  }
+  .logo-badge { font-size: 30px; font-weight: 900; color: var(--accent-green); letter-spacing: -0.5px; margin-bottom: 6px; }
+  .auth-sub { color: var(--text-muted); font-size: 14px; margin-bottom: 22px; line-height: 1.4; }
+  .auth-form { display: flex; flex-direction: column; gap: 12px; text-align: left; }
+  .btn-primary { background: var(--accent-green); color: #fff; padding: 13px; font-size: 16px; width: 100%; box-shadow: 0 4px 0 #5d8734; }
+  .btn-primary:hover { background: var(--accent-green-hover); }
+  .btn-secondary { background: var(--bg-elevated); color: #fff; padding: 11px; font-size: 14px; width: 100%; border: 1px solid var(--border); }
+  .btn-secondary:hover { background: #47443f; }
+
+  /* App Shell */
+  #app-shell { display: none; width: 100%; min-height: 100vh; flex-direction: column; }
+  @media (min-width: 768px) { #app-shell { flex-direction: row; } }
+  #sidebar {
+    width: 100%; background: var(--bg-sidebar); border-bottom: 1px solid var(--border);
+    display: flex; flex-direction: column; justify-content: space-between; padding: 12px; flex-shrink: 0;
+  }
+  @media (min-width: 768px) {
+    #sidebar { width: 230px; border-bottom: none; border-right: 1px solid var(--border); padding: 16px 12px; }
+  }
+  .nav-brand { font-size: 22px; font-weight: 900; color: var(--accent-green); padding: 6px 10px 12px; cursor: pointer; }
+  .nav-links { display: flex; flex-wrap: wrap; gap: 4px; }
+  @media (min-width: 768px) { .nav-links { flex-direction: column; } }
+  .nav-item {
+    display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 6px;
+    color: var(--text-muted); font-weight: 600; font-size: 14px; cursor: pointer;
+  }
+  .nav-item:hover, .nav-item.active { background: var(--bg-elevated); color: #fff; }
+  #main-content { flex: 1; padding: 16px; overflow-y: auto; max-width: 1150px; margin: 0 auto; width: 100%; }
+  @media (min-width: 768px) { #main-content { padding: 24px; } }
+
+  /* Cards & Grids */
+  .card { background: var(--bg-sidebar); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 16px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 800; }
+  .badge-m { background: #b45309; color: #fff; }
+  .badge-gm { background: #dc2626; color: #fff; }
+
+  /* Match Arena (Hides Sidebar) */
+  body.in-match #sidebar { display: none !important; }
+  body.in-match #main-content { max-width: 1000px; padding-top: 14px; }
+  .match-topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; }
+  .question-screen {
+    background: var(--bg-card); border: 2px solid var(--border); border-radius: 12px;
+    padding: 20px; text-align: center; margin-bottom: 16px;
+  }
+  .q-meta { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 13px; margin-bottom: 12px; font-weight: 700; flex-wrap: wrap; gap: 6px; }
+  .q-text { font-size: 20px; font-weight: 800; margin-bottom: 18px; line-height: 1.35; }
+  .options-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  @media (min-width: 600px) { .options-grid { grid-template-columns: 1fr 1fr; } }
+  .opt-btn {
+    background: var(--bg-elevated); color: #fff; padding: 14px 16px; font-size: 15px;
+    text-align: left; border: 1px solid var(--border); border-radius: 8px;
+  }
+  .opt-btn:hover:not(:disabled) { border-color: var(--accent-green); background: #423f3a; }
+  .opt-btn.correct { background: #2f6f3e; border-color: var(--accent-green); }
+  .opt-btn.wrong { background: #7f1d1d; border-color: #ef4444; }
+  .opt-btn.hidden-opt { opacity: 0.2; pointer-events: none; }
+
+  /* Power-ups */
+  .powerups-bar { display: flex; gap: 8px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+  .pu-btn { background: #2c2a27; border: 1px solid var(--border); color: #fff; padding: 9px 13px; font-size: 13px; }
+  .pu-btn:hover:not(:disabled) { border-color: var(--brilliant-blue); }
+  .pu-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* 4-Seat Stage Podium */
+  .podium-stage {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px;
+    background: linear-gradient(180deg, #252320 0%, #1a1816 100%);
+    border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+  }
+  .podium-seat {
+    background: var(--bg-sidebar); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 8px; text-align: center;
+  }
+  .podium-seat.is-user { border-color: var(--accent-green); box-shadow: 0 0 15px rgba(129,182,76,0.2); }
+  .avatar-stage {
+    width: 58px; height: 58px; border-radius: 50%; margin: 0 auto 8px;
+    background: var(--bg-elevated); display: flex; align-items: center; justify-content: center;
+    font-size: 30px; border: 2px solid var(--border);
+  }
+  .seat-name { font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap; }
+  .seat-sub { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+  .seat-score { font-size: 19px; font-weight: 900; color: var(--accent-green); margin-top: 6px; }
+  .rating-pill {
+    display: inline-block; margin-top: 6px; padding: 3px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 800;
+  }
+
+  /* Chess.com-style Rating Colors */
+  .rate-brilliant { background: rgba(38, 194, 163, 0.22); color: var(--brilliant-blue); border: 1px solid var(--brilliant-blue); }
+  .rate-great { background: rgba(96, 165, 250, 0.2); color: #60a5fa; }
+  .rate-best { background: rgba(129, 182, 76, 0.2); color: var(--accent-green); }
+  .rate-inaccuracy { background: rgba(250, 204, 21, 0.2); color: #facc15; }
+  .rate-mistake { background: rgba(251, 146, 60, 0.2); color: #fb923c; }
+  .rate-blunder { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 9px 6px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { color: var(--text-muted); }
+</style>
+</head>
+<body>
+
+<!-- STRICT LOGIN GATE -->
+<div id="login-gate">
+  <div class="auth-box">
+    <div class="logo-badge">🧠 BRAINCLASH</div>
+    <p class="auth-sub">Welcome to Brainclash! Sign in to enter the arena, climb permanent Elo & Ranked tiers, and compete.</p>
+    <div class="auth-form">
+      <label style="font-size:12px;color:var(--text-muted)">Username</label>
+      <input id="login-user" type="text" placeholder="Enter username (e.g. NairobiKing)" />
+      <label style="font-size:12px;color:var(--text-muted)">Password</label>
+      <input id="login-pass" type="password" placeholder="Enter password" />
+      <button class="btn-primary" onclick="loginUser(false)">Log In / Sign Up</button>
+      <button class="btn-secondary" onclick="loginUser(true)">⚡ Instant Demo Sign In</button>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP SHELL (HIDDEN UNTIL LOGGED IN) -->
+<div id="app-shell">
+  <aside id="sidebar">
+    <div>
+      <div class="nav-brand" onclick="switchTab('play')">🧠 BRAINCLASH</div>
+      <div class="nav-links">
+        <div class="nav-item active" data-tab="play" onclick="switchTab('play')">🎮 Play</div>
+        <div class="nav-item" data-tab="ranked" onclick="switchTab('ranked')">🏆 Ranked</div>
+        <div class="nav-item" data-tab="coach" onclick="switchTab('coach')">🎓 Coach</div>
+        <div class="nav-item" data-tab="leaderboard" onclick="switchTab('leaderboard')">📊 Leaderboard</div>
+        <div class="nav-item" data-tab="profile" onclick="switchTab('profile')">👤 Profile</div>
+      </div>
+    </div>
+    <div style="margin-top:12px;">
+      <div style="font-size:12px;color:var(--text-muted);padding:6px 10px;" id="sidebar-stats"></div>
+      <button class="btn-secondary" onclick="logoutUser()">🚪 Sign Out</button>
+    </div>
+  </aside>
+
+  <main id="main-content">
+    <!-- PLAY TAB -->
+    <section id="tab-play">
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+        <div>
+          <h2 id="welcome-header">Welcome to Brainclash!</h2>
+          <p style="color:var(--text-muted);font-size:13px;margin-top:4px;">Play Online to earn permanent Elo (Master at 1,000 • Grandmaster at 3,000).</p>
+        </div>
+        <div id="user-pill" style="background:var(--bg-elevated);padding:10px 14px;border-radius:8px;font-weight:700;font-size:14px;"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>⚡ 1v1 Blitz Online (Elo)</h3>
+          <p style="color:var(--text-muted);font-size:13px;margin:8px 0 14px;">8 questions • 1-minute total clock • Sudden death tiebreaker • Brilliant (!!) +50 bonus on Hard.</p>
+          <button class="btn-primary" onclick="startMatch('online', '1v1')">Play 1v1 Blitz</button>
+        </div>
+        <div class="card">
+          <h3>🏟️ 1v1v1v1 Stage Arena (Elo)</h3>
+          <p style="color:var(--text-muted);font-size:13px;margin:8px 0 14px;">4 players on stage • 8 questions • Top 2 gain Elo, 4th loses Elo (0 pts = -25 Elo penalty).</p>
+          <button class="btn-primary" onclick="startMatch('online', '4p')">Play 4-Player Stage</button>
+        </div>
+        <div class="card">
+          <h3>🤖 Play vs Bots (Unranked)</h3>
+          <p style="color:var(--text-muted);font-size:13px;margin:8px 0 14px;">Practice your speed and power-ups against AI opponents with zero Elo risk.</p>
+          <button class="btn-secondary" onclick="startMatch('bots', '4p')">Start Bot Match</button>
+        </div>
+        <div class="card">
+          <h3>🔒 Stage Unlocks</h3>
+          <p style="color:var(--text-muted);font-size:13px;margin-top:8px;line-height:1.6;" id="stage-unlock-status"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- RANKED TAB -->
+    <section id="tab-ranked" style="display:none;">
+      <div class="card">
+        <h2>🏆 Ranked Matches (Separate RP System)</h2>
+        <p style="color:var(--text-muted);font-size:13px;margin-top:4px;">Ranked Matches do <strong>not</strong> change your Elo. Play 5 placement matches to unlock your Ranked Tier badge!</p>
+        <div id="ranked-status-box" style="margin-top:14px;padding:14px;background:var(--bg-elevated);border-radius:8px;"></div>
+        <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn-primary" style="max-width:220px;" onclick="startMatch('ranked', '1v1')">Queue Ranked 1v1</button>
+          <button class="btn-secondary" style="max-width:220px;" onclick="startMatch('ranked', '4p')">Queue Ranked 1v1v1v1</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Ranked Tier Thresholds</h3>
+        <table style="margin-top:8px;">
+          <tr><th>Level</th><th>Tier Name</th><th>Ranked Points (RP)</th></tr>
+          <tr><td>Level 1</td><td style="color:var(--bronze);font-weight:800;">🥉 Bronze</td><td>0 – 249 RP</td></tr>
+          <tr><td>Level 2</td><td style="color:var(--silver);font-weight:800;">🥈 Silver</td><td>250 – 499 RP</td></tr>
+          <tr><td>Level 3</td><td style="color:var(--gold);font-weight:800;">🥇 Gold</td><td>500 – 749 RP</td></tr>
+          <tr><td>Level 4</td><td style="color:var(--ruby);font-weight:800;">♦️ Ruby Gem</td><td>750 – 999 RP</td></tr>
+          <tr><td>Level 5</td><td style="color:var(--diamond);font-weight:800;">💎 Diamond</td><td>1,000+ RP</td></tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- COACH TAB -->
+    <section id="tab-coach" style="display:none;">
+      <div class="card">
+        <h2>🎓 Learn from Coach</h2>
+        <p style="color:var(--text-muted);font-size:14px;margin:8px 0 16px;">Master Hard questions to hit light-blue <strong>Brilliant (!!)</strong> ratings (+50 bonus points).</p>
+        <button class="btn-primary" style="max-width:240px;" onclick="startMatch('coach', '1v1')">Play vs Coach</button>
+      </div>
+    </section>
+
+    <!-- LEADERBOARD & EVENT TAB -->
+    <section id="tab-leaderboard" style="display:none;">
+      <div class="card" style="border-color:var(--gold);">
+        <h3>🏅 Bi-Weekly Brainclash Championship</h3>
+        <p style="color:var(--text-muted);font-size:14px;margin-top:6px;">1st Place Prize: <strong style="color:var(--gold);">KES 1,000</strong> • Prize Wallet: <strong id="wallet-bal">KES 0</strong></p>
+      </div>
+      <div class="card">
+        <h3>Top Global Elo Leaderboard</h3>
+        <table id="lb-table" style="margin-top:8px;"></table>
+      </div>
+    </section>
+
+    <!-- PROFILE & AVATAR TAB -->
+    <section id="tab-profile" style="display:none;">
+      <div class="card">
+        <h2>👤 Customize Stage Character & Profile</h2>
+        <div class="grid-2" style="margin-top:14px;">
+          <div>
+            <label style="font-size:13px;color:var(--text-muted);">Display Username</label>
+            <input id="prof-name" type="text" style="margin:6px 0 14px;" />
+            <label style="font-size:13px;color:var(--text-muted);">Country Flag</label>
+            <select id="prof-flag" style="margin:6px 0 14px;">
+              <option value="🇰🇪">🇰🇪 Kenya (Default)</option>
+              <option value="🇺🇬">🇺🇬 Uganda</option>
+              <option value="🇹🇿">🇹🇿 Tanzania</option>
+              <option value="🇳🇬">🇳🇬 Nigeria</option>
+              <option value="🇿🇦">🇿🇦 South Africa</option>
+              <option value="🇺🇸">🇺🇸 United States</option>
+              <option value="🇬🇧">🇬🇧 United Kingdom</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:13px;color:var(--text-muted);">Stage Character Avatar</label>
+            <select id="prof-avatar" style="margin:6px 0 14px;">
+              <option value="🧑🏾‍🎓">🧑🏾‍🎓 Scholar</option>
+              <option value="🦁">🦁 Savanna Lion</option>
+              <option value="🧙🏾‍♂️">🧙🏾‍♂️ Grand Wizard</option>
+              <option value="🥷🏾">🥷🏾 Shadow Ninja</option>
+              <option value="👩🏾‍🚀">👩🏾‍🚀 Cyber Astronaut</option>
+              <option value="🤖">🤖 Mecha Bot</option>
+            </select>
+            <label style="font-size:13px;color:var(--text-muted);">Username Flair Icon</label>
+            <select id="prof-flair" style="margin:6px 0 14px;">
+              <option value="🧠">🧠 Brain</option>
+              <option value="🤓">🤓 Nerd</option>
+              <option value="🔥">🔥 Fire</option>
+              <option value="⚡">⚡ Lightning</option>
+              <option value="🎯">🎯 Target</option>
+              <option value="🏆">🏆 Trophy</option>
+              <option value="📚">📚 Books</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn-primary" style="max-width:220px;" onclick="saveProfile()">Save Character</button>
+      </div>
+    </section>
+
+    <!-- DISTRACTION-FREE MATCH ARENA -->
+    <section id="tab-match" style="display:none;">
+      <div class="match-topbar">
+        <div id="match-mode-label" style="font-weight:800;color:var(--accent-green);font-size:14px;"></div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-secondary" style="width:auto;padding:7px 12px;" onclick="toggleMute()" id="mute-btn">🔊 Sound On</button>
+          <button class="btn-secondary" style="width:auto;padding:7px 12px;border-color:#ef4444;color:#fca5a5;" onclick="leaveMatch()">🚪 Leave Match</button>
+        </div>
+      </div>
+
+      <div class="question-screen">
+        <div class="q-meta">
+          <span id="q-counter">Question 1 / 8</span>
+          <span id="q-diff">Difficulty: Hard</span>
+          <span id="q-timer" style="color:#facc15;">⏱️ 15s</span>
+        </div>
+        <div class="q-text" id="q-text">Loading question...</div>
+        <div class="options-grid" id="q-options"></div>
+        <div class="powerups-bar">
+          <button class="pu-btn" id="pu-5050" onclick="usePowerup('5050')">✂️ 50/50</button>
+          <button class="pu-btn" id="pu-2x" onclick="usePowerup('2x')">✨ Double Points</button>
+          <button class="pu-btn" id="pu-freeze" onclick="usePowerup('freeze')">❄️ Freeze Timer</button>
+        </div>
+      </div>
+
+      <div class="podium-stage" id="podium-stage"></div>
+    </section>
+
+    <!-- POST-MATCH REVIEW SCREEN -->
+    <section id="tab-review" style="display:none;">
+      <div class="card">
+        <h2 id="review-title">Match Complete!</h2>
+        <p id="review-summary" style="color:var(--text-muted);margin:6px 0 16px;"></p>
+        <div id="review-breakdown" style="overflow-x:auto;"></div>
+        <button class="btn-primary" style="margin-top:16px;max-width:220px;" onclick="exitReview()">Back to Menu</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+const QUESTIONS = [
+  { q: "Which African country is home to Mount Kilimanjaro?", opts: ["Kenya", "Tanzania", "Uganda", "Ethiopia"], a: 1, diff: "Easy", pts: 100 },
+  { q: "In chess, which piece can only move diagonally?", opts: ["Rook", "Knight", "Bishop", "Pawn"], a: 2, diff: "Easy", pts: 100 },
+  { q: "What is the chemical symbol for Gold?", opts: ["Go", "Gd", "Au", "Ag"], a: 2, diff: "Medium", pts: 150 },
+  { q: "Which planet has the most moons in our Solar System?", opts: ["Jupiter", "Saturn", "Uranus", "Neptune"], a: 1, diff: "Medium", pts: 150 },
+  { q: "What is the time complexity of Binary Search?", opts: ["O(n)", "O(log n)", "O(n log n)", "O(1)"], a: 1, diff: "Hard", pts: 200 },
+  { q: "Which ancient library was located in Egypt?", opts: ["Pergamum", "Alexandria", "Nineveh", "Celsus"], a: 1, diff: "Easy", pts: 100 },
+  { q: "What is the smallest prime number greater than 50?", opts: ["51", "53", "57", "59"], a: 1, diff: "Hard", pts: 200 },
+  { q: "Which element has the atomic number 1?", opts: ["Helium", "Oxygen", "Hydrogen", "Carbon"], a: 2, diff: "Easy", pts: 100 },
+  { q: "In what year did Kenya gain independence?", opts: ["1960", "1963", "1965", "1970"], a: 1, diff: "Medium", pts: 150 },
+  { q: "Which mathematician proved Fermat's Last Theorem in 1994?", opts: ["Andrew Wiles", "Grigori Perelman", "Terence Tao", "Leonhard Euler"], a: 0, diff: "Hard", pts: 200 }
+];
+
+const STORAGE_KEY = "brainclash_save_v1";
+let user = {
+  name: "PlayerOne", flag: "🇰🇪", avatar: "🧑🏾‍🎓", flair: "🧠",
+  elo: 100, rankedPlayed: 0, rp: 150, wallet: 0, muted: false
+};
+
+try {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+  if (saved && saved.name) user = { ...user, ...saved };
+} catch (e) {}
+
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(user)); } catch (e) {}
+}
+
+let match = null;
+let timerInt = null;
+
+function playTone(freq, type = "sine", dur = 0.18) {
+  if (user.muted) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type; osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.12, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + dur);
+  } catch (e) {}
+}
+
+function playRatingSound(rating) {
+  if (rating === "Brilliant") { playTone(587.33, "triangle", 0.12); setTimeout(() => playTone(880, "triangle", 0.25), 90); }
+  else if (rating === "Great" || rating === "Best") { playTone(523.25, "sine", 0.16); }
+  else { playTone(165, "sawtooth", 0.25); }
+}
+
+function getTitle(elo) {
+  if (elo >= 3000) return '<span class="badge badge-gm">GM</span>';
+  if (elo >= 1000) return '<span class="badge badge-m">M</span>';
+  return '';
+}
+
+function getRankedTier(played, rp) {
+  if (played < 5) return { label: `Unranked (${played}/5 Placements)`, color: "var(--text-muted)" };
+  if (rp >= 1000) return { label: `💎 Level 5: Diamond (${rp} RP)`, color: "var(--diamond)" };
+  if (rp >= 750) return { label: `♦️ Level 4: Ruby Gem (${rp} RP)`, color: "var(--ruby)" };
+  if (rp >= 500) return { label: `🥇 Level 3: Gold (${rp} RP)`, color: "var(--gold)" };
+  if (rp >= 250) return { label: `🥈 Level 2: Silver (${rp} RP)`, color: "var(--silver)" };
+  return { label: `🥉 Level 1: Bronze (${rp} RP)`, color: "var(--bronze)" };
+}
+
+function loginUser(isDemo) {
+  const inputName = document.getElementById("login-user").value.trim();
+  if (inputName) user.name = inputName;
+  else if (isDemo && user.name === "PlayerOne") user.name = "KasaraniMaster";
+  saveState();
+  document.getElementById("login-gate").style.display = "none";
+  document.getElementById("app-shell").style.display = "flex";
+  refreshUI();
+}
+
+function logoutUser() {
+  clearInterval(timerInt);
+  document.body.classList.remove("in-match");
+  document.getElementById("app-shell").style.display = "none";
+  document.getElementById("login-gate").style.display = "flex";
+}
+
+function refreshUI() {
+  const tier = getRankedTier(user.rankedPlayed, user.rp);
+  document.getElementById("welcome-header").innerText = `Welcome to Brainclash, ${user.name}!`;
+  document.getElementById("user-pill").innerHTML = `${user.avatar} ${getTitle(user.elo)} ${user.name} ${user.flair} ${user.flag} • <strong>${user.elo} Elo</strong>`;
+  document.getElementById("sidebar-stats").innerHTML = `Elo: <strong>${user.elo}</strong> • <span style="color:${tier.color}">${tier.label}</span>`;
+  document.getElementById("stage-unlock-status").innerHTML =
+    `• Stage 150 (1,000 Elo Master): <strong>${user.elo >= 1000 ? "✅ Unlocked" : "🔒 Locked"}</strong><br>` +
+    `• Stage 300 (3,000 Elo Grandmaster): <strong>${user.elo >= 3000 ? "✅ Unlocked" : "🔒 Locked"}</strong>`;
+  document.getElementById("ranked-status-box").innerHTML =
+    `<strong>Current Ranked Status:</strong> <span style="color:${tier.color}">${tier.label}</span>` +
+    (user.rankedPlayed < 5 ? `<br><span style="font-size:13px;color:var(--text-muted)">Complete ${5 - user.rankedPlayed} more Ranked match(es) to reveal your tier badge.</span>` : "");
+  document.getElementById("prof-name").value = user.name;
+  document.getElementById("prof-flag").value = user.flag;
+  document.getElementById("prof-avatar").value = user.avatar;
+  document.getElementById("prof-flair").value = user.flair;
+  document.getElementById("wallet-bal").innerText = `KES ${user.wallet}`;
+  renderLeaderboard();
+}
+
+function renderLeaderboard() {
+  const rows = [
+    { name: "GrandMind_KE", flag: "🇰🇪", elo: 3120, flair: "🏆" },
+    { name: "NairobiBlitz", flag: "🇰🇪", elo: 1480, flair: "⚡" },
+    { name: user.name, flag: user.flag, elo: user.elo, flair: user.flair },
+    { name: "TriviaWolf", flag: "🇺🇬", elo: 420, flair: "🔥" }
+  ].sort((a, b) => b.elo - a.elo);
+  document.getElementById("lb-table").innerHTML =
+    `<tr><th>#</th><th>Player</th><th>Elo</th></tr>` +
+    rows.map((r, i) => `<tr><td>${i + 1}</td><td>${getTitle(r.elo)} ${r.name} ${r.flair} ${r.flag}</td><td><strong>${r.elo}</strong></td></tr>`).join("");
+}
+
+function saveProfile() {
+  user.name = document.getElementById("prof-name").value.trim() || user.name;
+  user.flag = document.getElementById("prof-flag").value;
+  user.avatar = document.getElementById("prof-avatar").value;
+  user.flair = document.getElementById("prof-flair").value;
+  saveState();
+  refreshUI();
+  switchTab("play");
+}
+
+function switchTab(tab) {
+  ["play", "ranked", "coach", "leaderboard", "profile", "match", "review"].forEach(t => {
+    document.getElementById("tab-" + t).style.display = (t === tab) ? "block" : "none";
+  });
+  document.querySelectorAll(".nav-item").forEach(el => {
+    el.classList.toggle("active", el.dataset.tab === tab);
+  });
+}
+
+function toggleMute() {
+  user.muted = !user.muted;
+  saveState();
+  document.getElementById("mute-btn").innerText = user.muted ? "🔇 Muted" : "🔊 Sound On";
+}
+
+function startMatch(category, format) {
+  const pool = [...QUESTIONS].sort(() => Math.random() - 0.5).slice(0, 8);
+  const tier = getRankedTier(user.rankedPlayed, user.rp);
+  const seats = [
+    { name: user.name, flag: user.flag, avatar: user.avatar, flair: user.flair, elo: user.elo, tier: tier.label, score: 0, isUser: true, lastRating: "" },
+    { name: "KipchogeIQ", flag: "🇰🇪", avatar: "🦁", flair: "⚡", elo: 1050, tier: "🥇 Gold", score: 0, isUser: false, lastRating: "" }
+  ];
+  if (format === "4p") {
+    seats.push(
+      { name: "AthenaBot", flag: "🇬🇧", avatar: "🧙🏾‍♂️", flair: "📚", elo: 640, tier: "🥈 Silver", score: 0, isUser: false, lastRating: "" },
+      { name: "ZuriSpark", flag: "🇹🇿", avatar: "👩🏾‍🚀", flair: "🎯", elo: 210, tier: "🥉 Bronze", score: 0, isUser: false, lastRating: "" }
+    );
+  }
+  match = {
+    category, format, questions: pool, idx: 0, seats,
+    timeLeft: format === "1v1" ? 60 : 15,
+    blitz: format === "1v1",
+    doubleNext: false, frozen: false, answered: false,
+    puUsed: { "5050": false, "2x": false, "freeze": false },
+    history: []
+  };
+  document.body.classList.add("in-match");
+  switchTab("match");
+  document.getElementById("match-mode-label").innerText =
+    `${category.toUpperCase()} • ${format.toUpperCase()} ${match.blitz ? "(1-Min Blitz)" : ""}`;
+  ["5050", "2x", "freeze"].forEach(k => document.getElementById("pu-" + k).disabled = false);
+  loadQuestion();
+  startClock();
+}
+
+function startClock() {
+  clearInterval(timerInt);
+  timerInt = setInterval(() => {
+    if (!match || match.frozen) return;
+    match.timeLeft--;
+    document.getElementById("q-timer").innerText = `⏱️ ${match.timeLeft}s`;
+    if (match.timeLeft <= 0) {
+      if (match.blitz) finishMatch(true);
+      else handleAnswer(-1);
+    }
+  }, 1000);
+}
+
+function loadQuestion() {
+  const qObj = match.questions[match.idx];
+  match.answered = false;
+  match.frozen = false;
+  if (!match.blitz) match.timeLeft = 15;
+  document.getElementById("q-counter").innerText = `Question ${match.idx + 1} / 8`;
+  document.getElementById("q-diff").innerText = `${qObj.diff} (${qObj.pts} pts)`;
+  document.getElementById("q-timer").innerText = `⏱️ ${match.timeLeft}s`;
+  document.getElementById("q-text").innerText = qObj.q;
+
+  const optBox = document.getElementById("q-options");
+  optBox.innerHTML = "";
+  qObj.opts.forEach((opt, i) => {
+    const btn = document.createElement("button");
+    btn.className = "opt-btn";
+    btn.innerText = `${["A", "B", "C", "D"][i]}. ${opt}`;
+    btn.onclick = () => handleAnswer(i);
+    optBox.appendChild(btn);
+  });
+  renderPodium();
+}
+
+function usePowerup(type) {
+  if (!match || match.answered || match.puUsed[type]) return;
+  match.puUsed[type] = true;
+  document.getElementById("pu-" + type).disabled = true;
+  const qObj = match.questions[match.idx];
+
+  if (type === "5050") {
+    const btns = [...document.querySelectorAll(".opt-btn")];
+    let removed = 0;
+    btns.forEach((b, i) => {
+      if (i !== qObj.a && removed < 2) { b.classList.add("hidden-opt"); removed++; }
+    });
+  } else if (type === "2x") {
+    match.doubleNext = true;
+  } else if (type === "freeze") {
+    match.frozen = true;
+  }
+}
+
+function handleAnswer(chosen) {
+  if (match.answered) return;
+  match.answered = true;
+  const qObj = match.questions[match.idx];
+  const btns = [...document.querySelectorAll(".opt-btn")];
+  btns.forEach((b, i) => {
+    b.disabled = true;
+    if (i === qObj.a) b.classList.add("correct");
+    else if (i === chosen) b.classList.add("wrong");
+  });
+
+  let rating = "Blunder";
+  let earned = 0;
+  if (chosen === qObj.a) {
+    earned = qObj.pts * (match.doubleNext ? 2 : 1);
+    if (qObj.diff === "Hard") {
+      rating = "Brilliant";
+      earned += 50;
+    } else if (qObj.diff === "Medium") {
+      rating = "Great";
+    } else {
+      rating = "Best";
+    }
+  } else if (chosen === -1) {
+    rating = "Mistake";
+  }
+  match.doubleNext = false;
+  match.seats[0].score += earned;
+  match.seats[0].lastRating = rating;
+  playRatingSound(rating);
+
+  for (let s = 1; s < match.seats.length; s++) {
+    const botHit = Math.random() < 0.62;
+    const botPts = botHit ? qObj.pts : 0;
+    match.seats[s].score += botPts;
+    match.seats[s].lastRating = botHit ? (qObj.diff === "Hard" ? "Brilliant" : "Best") : "Inaccuracy";
+  }
+
+  match.history.push({ q: qObj.q, diff: qObj.diff, rating, earned });
+  renderPodium();
+
+  setTimeout(() => {
+    match.idx++;
+    if (match.idx < 8) loadQuestion();
+    else finishMatch(false);
+  }, 1150);
+}
+
+function renderPodium() {
+  const stage = document.getElementById("podium-stage");
+  stage.innerHTML = match.seats.map(s => {
+    const rClass = s.lastRating ? "rate-" + s.lastRating.toLowerCase() : "";
+    const rIcon = s.lastRating === "Brilliant" ? "!! Brilliant (+50)" :
+                  s.lastRating === "Great" ? "! Great" :
+                  s.lastRating === "Best" ? "★ Best" :
+                  s.lastRating === "Inaccuracy" ? "?! Inaccuracy" :
+                  s.lastRating === "Mistake" ? "? Mistake" :
+                  s.lastRating === "Blunder" ? "?? Blunder" : "";
+    return `
+      <div class="podium-seat ${s.isUser ? "is-user" : ""}">
+        <div class="avatar-stage">${s.avatar}</div>
+        <div class="seat-name">${getTitle(s.elo)} ${s.name} ${s.flair} ${s.flag}</div>
+        <div class="seat-sub">${s.elo} Elo • ${s.tier}</div>
+        <div class="seat-score">${s.score} pts</div>
+        ${rIcon ? `<div class="rating-pill ${rClass}">${rIcon}</div>` : ""}
+      </div>
+    `;
+  }).join("");
+}
+
+function leaveMatch() {
+  clearInterval(timerInt);
+  document.body.classList.remove("in-match");
+  refreshUI();
+  switchTab("play");
+}
+
+function finishMatch(flaggedOut) {
+  clearInterval(timerInt);
+  document.body.classList.remove("in-match");
+  const userSeat = match.seats[0];
+  const sorted = [...match.seats].sort((a, b) => b.score - a.score);
+  const rank = sorted.findIndex(s => s.isUser) + 1;
+  const won = !flaggedOut && rank === 1;
+
+  let deltaText = "Unranked Practice (No Elo/RP change)";
+  if (match.category === "online") {
+    let delta = won ? 25 : (userSeat.score === 0 ? -25 : -15);
+    user.elo = Math.max(100, user.elo + delta);
+    deltaText = `Play Online Elo: ${delta >= 0 ? "+" + delta : delta} (New Elo: ${user.elo})`;
+  } else if (match.category === "ranked") {
+    user.rankedPlayed++;
+    let rpDelta = won ? 65 : -25;
+    user.rp = Math.max(0, user.rp + rpDelta);
+    const tier = getRankedTier(user.rankedPlayed, user.rp);
+    deltaText = `Ranked Match (Elo Untouched): ${rpDelta >= 0 ? "+" + rpDelta : rpDelta} RP • ${tier.label}`;
+  }
+  saveState();
+
+  document.getElementById("review-title").innerText = flaggedOut ? "⏰ Out of Time! Match Lost" : (won ? "🏆 Victory on Stage!" : `Finished #${rank}`);
+  document.getElementById("review-summary").innerText = `Final Score: ${userSeat.score} pts • ${deltaText}`;
+  document.getElementById("review-breakdown").innerHTML =
+    `<table><tr><th>#</th><th>Question</th><th>Difficulty</th><th>Rating</th><th>Points</th></tr>` +
+    match.history.map((h, i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td>${h.q}</td>
+        <td>${h.diff}</td>
+        <td><span class="rating-pill rate-${h.rating.toLowerCase()}">${h.rating}</span></td>
+        <td>+${h.earned}</td>
+      </tr>
+    `).join("") + `</table>`;
+
+  refreshUI();
+  switchTab("review");
+}
+
+function exitReview() {
+  switchTab("play");
+}
+</script>
+</body>
+</html>
