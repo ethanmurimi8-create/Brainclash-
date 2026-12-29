@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mindblitz — Global Blitz Trivia Arena</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0f172a; --panel: #1e293b; --card: #334155;
+      --accent: #38bdf8; --gold: #facc15; --green: #22c55e;
+      --red: #ef4444; --text: #f8fafc; --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+    header {
+      background: #020617; padding: 10px 16px; display: flex; align-items: center;
+      justify-content: space-between; border-bottom: 1px solid #1e293b; flex-wrap: wrap; gap: 8px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 800; font-size: 1.2rem; color: var(--accent); }
+    .brand-icon { background: linear-gradient(135deg, #38bdf8, #818cf8); color: #020617; width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; font-weight: 900; }
+    nav { display: flex; gap: 6px; flex-wrap: wrap; }
+    button {
+      background: var(--card); color: var(--text); border: none; padding: 8px 12px;
+      border-radius: 8px; cursor: pointer; font-weight: 600; transition: 0.15s;
+    }
+    button:hover:not(:disabled) { filter: brightness(1.15); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary { background: var(--accent); color: #020617; }
+    main { flex: 1; max-width: 960px; width: 100%; margin: 0 auto; padding: 14px; }
+    .banner {
+      background: linear-gradient(90deg, #0ea5e9, #6366f1); padding: 12px 16px;
+      border-radius: 12px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    }
+    .panel { background: var(--panel); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .stage {
+      display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 10px; align-items: center;
+      background: #020617; padding: 12px; border-radius: 12px; border: 1px solid #334155;
+    }
+    .podium { background: var(--panel); padding: 10px; border-radius: 10px; text-align: center; }
+    .clock { font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--gold); margin-top: 4px; }
+    .clock.low { color: var(--red); }
+    .options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .opt-btn { text-align: left; padding: 12px; background: var(--card); border: 2px solid transparent; }
+    .opt-btn.correct { border-color: var(--green); background: #14532d; }
+    .opt-btn.wrong { border-color: var(--red); background: #7f1d1d; }
+    .badge { padding: 2px 7px; border-radius: 6px; font-size: 0.78rem; font-weight: 800; }
+    .tier-M { background: #f59e0b; color: #000; }
+    .tier-GM { background: #ef4444; color: #fff; }
+    .tier-R { background: #334155; color: #cbd5e1; }
+    .rating-pill { display: inline-block; padding: 3px 8px; border-radius: 999px; font-weight: 800; font-size: 0.85rem; }
+    input, select {
+      width: 100%; padding: 9px; border-radius: 8px; border: 1px solid #475569;
+      background: #0f172a; color: var(--text); margin-bottom: 8px;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { padding: 8px; text-align: left; border-bottom: 1px solid #334155; font-size: 0.9rem; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand" onclick="showView('home')">
+      <div class="brand-icon">&#9889;</div>
+      <span>MINDBLITZ</span>
+    </div>
+    <nav>
+      <button onclick="showView('home')">Arena</button>
+      <button onclick="showView('leaderboard')">Top 50 Global</button>
+      <button onclick="showView('coach')">Learn Coach</button>
+      <button id="authNavBtn" class="primary" onclick="showView('auth')">Login / Sign Up</button>
+    </nav>
+  </header>
+
+  <main>
+    <div id="welcomeBanner" class="banner">
+      <div>
+        <strong>Welcome to Mindblitz!</strong> 8 Questions &bull; 1-Minute Blitz Clock &bull; Chess Answer Ratings (<code>!!</code> +50 Bonus)
+      </div>
+      <div id="playerHud">Guest &bull; KE &bull; 100 Elo</div>
+    </div>
+
+    <section id="view-home" class="panel">
+      <div class="grid-2">
+        <div class="panel" style="background:#0f172a;margin:0">
+          <h3>&#9889; Play Online (1v1 Live)</h3>
+          <p style="color:var(--muted);font-size:0.9rem">Match with real players worldwide on a 1-minute chess clock.</p>
+          <button class="primary" onclick="startOnlineMatch()">Find Global Match</button>
+          <p id="onlineStatus" style="color:var(--gold);font-size:0.85rem;margin-top:8px"></p>
+        </div>
+        <div class="panel" style="background:#0f172a;margin:0">
+          <h3>&#129302; Practice &amp; Ranked Bots</h3>
+          <p style="color:var(--muted);font-size:0.9rem">Test your 1-minute speed against Bots or the Mindblitz Coach.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button onclick="startLocalMatch('bot')">Play vs Bot</button>
+            <button onclick="startLocalMatch('coach')">Play vs Coach</button>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:0.85rem;color:var(--muted)">
+        <span>Stages: Starter (100 Elo) &rarr; Master <strong>[M]</strong> (1,000 Elo &bull; Stage 150) &rarr; Grandmaster <strong>[GM]</strong> (3,000 Elo &bull; Stage 300)</span>
+        <span>&#127942; Bi-Weekly Mindblitz Cup: Top Ranked Champion Badge</span>
+      </div>
+    </section>
+
+    <section id="view-auth" class="panel hidden">
+      <h3>Player Account (Global Cloud Save)</h3>
+      <div class="grid-2">
+        <div>
+          <label>Username</label>
+          <input id="authUser" placeholder="e.g. NairobiBlitz" />
+          <label>Password (min 6 characters)</label>
+          <input id="authPass" type="password" placeholder="••••••" />
+          <label>Country Flag</label>
+          <select id="authCountry">
+            <option value="🇰🇪">🇰🇪 Kenya</option>
+            <option value="🇳🇬">🇳🇬 Nigeria</option>
+            <option value="🇿🇦">🇿🇦 South Africa</option>
+            <option value="🇺🇸">🇺🇸 USA</option>
+            <option value="🇬🇧">🇬🇧 UK</option>
+            <option value="🇮🇳">🇮🇳 India</option>
+            <option value="🌍">🌍 Global</option>
+          </select>
+          <label>Avatar &amp; Achievement Flair</label>
+          <select id="authAvatar">
+            <option value="🧠">🧠 Brain</option>
+            <option value="🤓">🤓 Nerd</option>
+            <option value="🔥">🔥 Fire</option>
+            <option value="⚡">⚡ Lightning</option>
+            <option value="🎯">🎯 Target</option>
+            <option value="🏆">🏆 Trophy</option>
+            <option value="📚">📚 Books</option>
+          </select>
+          <div style="display:flex;gap:8px;margin-top:6px">
+            <button class="primary" onclick="handleAuth('signup')">Create Account</button>
+            <button onclick="handleAuth('login')">Log In</button>
+            <button id="logoutBtn" class="hidden" onclick="handleLogout()">Log Out</button>
+          </div>
+          <p id="authMsg" style="color:var(--gold);font-size:0.85rem"></p>
+        </div>
+        <div style="background:#0f172a;padding:12px;border-radius:10px;font-size:0.88rem">
+          <strong>v6 Match Rules</strong>
+          <ul>
+            <li><strong>8 Questions</strong> per match (Easy 100pt, Medium 150pt, Hard 200pt).</li>
+            <li><strong>1:00 Blitz Clock:</strong> Running out of time is an immediate loss!</li>
+            <li><strong>Brilliant (<code>!!</code>):</strong> Hard question answered in &lt;4s awards <strong>+50 bonus points</strong>.</li>
+            <li><strong>Tiebreakers:</strong> Higher remaining time wins; exact tie triggers Sudden-Death Overtime.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-match" class="panel hidden">
+      <div class="stage">
+        <div class="podium">
+          <div id="p1Name">You</div>
+          <div id="p1Score" style="font-weight:800;color:var(--accent)">0 pts</div>
+          <div id="p1Clock" class="clock">60.0s</div>
+        </div>
+        <div style="text-align:center">
+          <div id="qMeta" style="font-size:0.85rem;color:var(--muted)">Question 1 / 8 &bull; Hard (200 pts)</div>
+          <div id="ratingFeedback" style="min-height:26px;margin-top:4px"></div>
+        </div>
+        <div class="podium">
+          <div id="p2Name">Opponent</div>
+          <div id="p2Score" style="font-weight:800;color:var(--accent)">0 pts</div>
+          <div id="p2Clock" class="clock">60.0s</div>
+        </div>
+      </div>
+
+      <div class="panel" style="background:#0f172a;margin-top:12px">
+        <h3 id="qText" style="margin-top:0">Loading question...</h3>
+        <div id="qOptions" class="options"></div>
+        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+          <button id="pu5050" onclick="usePowerup('5050')">&#9986; 50/50</button>
+          <button id="puDouble" onclick="usePowerup('double')">2x Double Points</button>
+          <button id="puFreeze" onclick="usePowerup('freeze')">&#10052; Freeze Clock (5s)</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-leaderboard" class="panel hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3>&#127757; Top 50 Global Leaderboard</h3>
+        <button onclick="loadLeaderboard()">Refresh</button>
+      </div>
+      <table>
+        <thead>
+          <tr><th>#</th><th>Player</th><th>Tier</th><th>Elo</th><th>W / L</th></tr>
+        </thead>
+        <tbody id="lbBody"></tbody>
+      </table>
+    </section>
+
+    <section id="view-coach" class="panel hidden">
+      <h3>&#127891; Learn from Mindblitz Coach</h3>
+      <p style="color:var(--muted)">Master speed tactics to hit <strong>Brilliant (<code>!!</code>) +50 bonuses</strong> without flagging your 1-minute clock:</p>
+      <ul>
+        <li><strong>Bank Time on Easy/Medium:</strong> Answer Easy questions in under 2 seconds so you enter Hard questions with 45+ seconds left.</li>
+        <li><strong>Hunt the <code>!!</code> Bonus:</strong> Hard questions answered in under 4.0 seconds earn 200 + 50 = <strong>250 points</strong>.</li>
+        <li><strong>Save Freeze Clock:</strong> Trigger Freeze Clock on long Hard questions to lock in a Brilliant rating without losing seconds.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+    // PASTE YOUR TWO SUPABASE KEYS BELOW:
+    const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
+    const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+
+    const sb = (SUPABASE_URL.startsWith("http"))
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+    const QUESTIONS = [
+      { q: "Which planet has the most moons in our Solar System?", opts: ["Saturn", "Jupiter", "Uranus", "Neptune"], a: 0, diff: "Hard", pts: 200 },
+      { q: "What is the capital city of Kenya?", opts: ["Mombasa", "Nairobi", "Kisumu", "Nakuru"], a: 1, diff: "Easy", pts: 100 },
+      { q: "In chess, how many squares are on a standard board?", opts: ["32", "48", "64", "81"], a: 2, diff: "Easy", pts: 100 },
+      { q: "Which element has the chemical symbol 'Au'?", opts: ["Silver", "Argon", "Gold", "Aluminum"], a: 2, diff: "Medium", pts: 150 },
+      { q: "What is 17 x 14?", opts: ["228", "238", "248", "218"], a: 1, diff: "Hard", pts: 200 },
+      { q: "Which ocean is the largest by surface area?", opts: ["Atlantic", "Indian", "Arctic", "Pacific"], a: 3, diff: "Easy", pts: 100 },
+      { q: "Who painted the Mona Lisa?", opts: ["Michelangelo", "Leonardo da Vinci", "Raphael", "Donatello"], a: 1, diff: "Medium", pts: 150 },
+      { q: "What is the speed of light in vacuum (approx)?", opts: ["300,000 km/s", "150,000 km/s", "30,000 km/s", "3,000 km/s"], a: 0, diff: "Hard", pts: 200 },
+      { q: "Which gas makes up ~78% of Earth's atmosphere?", opts: ["Oxygen", "Carbon Dioxide", "Nitrogen", "Hydrogen"], a: 2, diff: "Medium", pts: 150 },
+      { q: "What year did the first iPhone launch?", opts: ["2005", "2007", "2008", "2010"], a: 1, diff: "Hard", pts: 200 }
+    ];
+
+    let profile = { id: null, username: "Guest", country: "🇰🇪", avatar: "🧠", elo: 100, wins: 0, losses: 0 };
+    let match = null, timerInt = null, qStart = 0, doubleActive = false, freezeUntil = 0;
+
+    function getTier(elo) {
+      if (elo >= 3000) return { tag: "GM", cls: "tier-GM", stage: "Stage 300" };
+      if (elo >= 1000) return { tag: "M", cls: "tier-M", stage: "Stage 150" };
+      return { tag: "R", cls: "tier-R", stage: "Starter" };
+    }
+
+    function updateHud() {
+      const t = getTier(profile.elo);
+      document.getElementById("playerHud").innerHTML =
+        `${profile.avatar} <strong>${profile.username}</strong> ${profile.country} &bull; <span class="badge ${t.cls}">${t.tag}</span> ${profile.elo} Elo (${t.stage})`;
+    }
+
+    function showView(name) {
+      document.querySelectorAll("main > section").forEach(s => s.classList.add("hidden"));
+      document.getElementById("view-" + name).classList.remove("hidden");
+      if (name === "leaderboard") loadLeaderboard();
+    }
+
+    async function handleAuth(type) {
+      if (!sb) return alert("Paste your Supabase Project URL and Anon Key into index.html first!");
+      const username = document.getElementById("authUser").value.trim();
+      const password = document.getElementById("authPass").value;
+      const country = document.getElementById("authCountry").value;
+      const avatar = document.getElementById("authAvatar").value;
+      const email = username.toLowerCase().replace(/[^a-z0-9]/g, "") + "@mindblitz.app";
+      const msg = document.getElementById("authMsg");
+
+      if (username.length < 3 || password.length < 6) {
+        msg.textContent = "Use a username (3+ chars) and password (6+ chars).";
+        return;
+      }
+
+      if (type === "signup") {
+        const { data, error } = await sb.auth.signUp({ email, password });
+        if (error) { msg.textContent = error.message; return; }
+        await sb.from("profiles").insert({ id: data.user.id, username, country, avatar, elo: 100 });
+        profile = { id: data.user.id, username, country, avatar, elo: 100, wins: 0, losses: 0 };
+      } else {
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) { msg.textContent = error.message; return; }
+        const { data: prof } = await sb.from("profiles").select("*").eq("id", data.user.id).single();
+        if (prof) profile = prof;
+      }
+      msg.textContent = "Logged in as " + profile.username + "!";
+      document.getElementById("logoutBtn").classList.remove("hidden");
+      document.getElementById("authNavBtn").textContent = profile.username;
+      updateHud();
+      showView("home");
+    }
+
+    async function handleLogout() {
+      if (sb) await sb.auth.signOut();
+      profile = { id: null, username: "Guest", country: "🇰🇪", avatar: "🧠", elo: 100, wins: 0, losses: 0 };
+      document.getElementById("logoutBtn").classList.add("hidden");
+      document.getElementById("authNavBtn").textContent = "Login / Sign Up";
+      updateHud();
+    }
+
+    function buildDeck(seed) {
+      const copy = [...QUESTIONS];
+      for (let i = copy.length - 1; i > 0; i--) {
+        seed = (seed * 9301 + 49297) % 233280;
+        const j = Math.floor((seed / 233280) * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy.slice(0, 8);
+    }
+
+    function startLocalMatch(mode) {
+      const deck = buildDeck(Date.now());
+      match = {
+        mode, onlineId: null, isP1: true, deck, idx: 0, overtime: false,
+        p1Score: 0, p2Score: 0, p1Time: 60.0, p2Time: 60.0,
+        oppName: mode === "coach" ? "Mindblitz Coach" : "BlitzBot 900"
+      };
+      beginMatchUI();
+    }
+
+    async function startOnlineMatch() {
+      if (!sb || !profile.id) {
+        document.getElementById("onlineStatus").textContent = "Log in first to play ranked Global Online matches!";
+        showView("auth");
+        return;
+      }
+      const status = document.getElementById("onlineStatus");
+      status.textContent = "Searching for global opponent...";
+
+      const { data: open } = await sb.from("matches").select("*").eq("status", "waiting").neq("player1_id", profile.id).limit(1);
+      if (open && open.length > 0) {
+        const room = open[0];
+        await sb.from("matches").update({ player2_id: profile.id, status: "active" }).eq("id", room.id);
+        match = {
+          mode: "online", onlineId: room.id, isP1: false, deck: buildDeck(room.question_seed),
+          idx: 0, overtime: false, p1Score: 0, p2Score: 0, p1Time: 60.0, p2Time: 60.0, oppName: "Global Challenger"
+        };
+        subscribeOnlineMatch(room.id);
+        beginMatchUI();
+      } else {
+        const seed = Math.floor(Math.random() * 100000);
+        const { data: created } = await sb.from("matches").insert({ player1_id: profile.id, question_seed: seed }).select().single();
+        status.textContent = "Waiting in arena for opponent to join... (or open a 2nd tab to test!)";
+        const ch = sb.channel("wait-" + created.id).on("postgres_changes", { event: "UPDATE", schema: "public", table: "matches", filter: "id=eq." + created.id }, payload => {
+          if (payload.new.status === "active") {
+            sb.removeChannel(ch);
+            match = {
+              mode: "online", onlineId: created.id, isP1: true, deck: buildDeck(seed),
+              idx: 0, overtime: false, p1Score: 0, p2Score: 0, p1Time: 60.0, p2Time: 60.0, oppName: "Global Challenger"
+            };
+            subscribeOnlineMatch(created.id);
+            beginMatchUI();
+          }
+        }).subscribe();
+      }
+    }
+
+    function subscribeOnlineMatch(id) {
+      sb.channel("room-" + id).on("postgres_changes", { event: "UPDATE", schema: "public", table: "matches", filter: "id=eq." + id }, payload => {
+        const r = payload.new;
+        if (match.isP1) { match.p2Score = r.p2_score; match.p2Time = r.p2_time_left; }
+        else { match.p2Score = r.p1_score; match.p2Time = r.p1_time_left; }
+        renderScores();
+      }).subscribe();
+    }
+
+    function beginMatchUI() {
+      ["pu5050", "puDouble", "puFreeze"].forEach(id => document.getElementById(id).disabled = false);
+      document.getElementById("p1Name").textContent = `${profile.avatar} ${profile.username}`;
+      document.getElementById("p2Name").textContent = match.oppName;
+      showView("match");
+      renderQuestion();
+      clearInterval(timerInt);
+      timerInt = setInterval(tickClock, 100);
+    }
+
+    function tickClock() {
+      if (!match) return;
+      if (Date.now() > freezeUntil) {
+        match.p1Time = Math.max(0, match.p1Time - 0.1);
+      }
+      if (match.mode !== "online" && Math.random() < 0.04 && match.p2Time > 0) {
+        match.p2Time = Math.max(0, match.p2Time - 0.6);
+        if (Math.random() < 0.65) match.p2Score += 150;
+      }
+      renderScores();
+      if (match.p1Time <= 0) finishMatch("Time Expired! Flag-fall loss.");
+    }
+
+    function renderScores() {
+      document.getElementById("p1Score").textContent = `${match.p1Score} pts`;
+      document.getElementById("p2Score").textContent = `${match.p2Score} pts`;
+      const c1 = document.getElementById("p1Clock");
+      const c2 = document.getElementById("p2Clock");
+      c1.textContent = match.p1Time.toFixed(1) + "s";
+      c2.textContent = match.p2Time.toFixed(1) + "s";
+      c1.classList.toggle("low", match.p1Time < 10);
+    }
+
+    function renderQuestion() {
+      const q = match.deck[match.idx % match.deck.length];
+      qStart = Date.now();
+      doubleActive = false;
+      document.getElementById("qMeta").textContent = match.overtime
+        ? `SUDDEN DEATH OVERTIME • ${q.diff} (${q.pts} pts)`
+        : `Question ${match.idx + 1} / 8 • ${q.diff} (${q.pts} pts)`;
+      document.getElementById("qText").textContent = q.q;
+      const box = document.getElementById("qOptions");
+      box.innerHTML = "";
+      q.opts.forEach((opt, i) => {
+        const b = document.createElement("button");
+        b.className = "opt-btn";
+        b.textContent = opt;
+        b.onclick = () => submitAnswer(i, b);
+        box.appendChild(b);
+      });
+    }
+
+    async function submitAnswer(choice, btn) {
+      const q = match.deck[match.idx % match.deck.length];
+      const elapsed = (Date.now() - qStart) / 1000;
+      document.querySelectorAll(".opt-btn").forEach(b => b.disabled = true);
+
+      let rating = "?? Blunder", color = "#ef4444", gained = 0;
+      if (choice === q.a) {
+        btn.classList.add("correct");
+        const mult = doubleActive ? 2 : 1;
+        if (q.diff === "Hard" && elapsed < 4.0) {
+          gained = (q.pts * mult) + 50;
+          rating = "!! Brilliant (+50 Bonus)";
+          color = "#22d3ee";
+        } else if (elapsed < 4.5) {
+          gained = q.pts * mult;
+          rating = "! Great";
+          color = "#22c55e";
+        } else {
+          gained = q.pts * mult;
+          rating = "Good";
+          color = "#a3e635";
+        }
+      } else {
+        btn.classList.add("wrong");
+        document.querySelectorAll(".opt-btn")[q.a].classList.add("correct");
+        if (match.overtime) return finishMatch("Sudden Death Missed!");
+      }
+
+      match.p1Score += gained;
+      const fb = document.getElementById("ratingFeedback");
+      fb.innerHTML = `<span class="rating-pill" style="background:${color};color:#020617">${rating} (+${gained})</span>`;
+      renderScores();
+
+      if (match.mode === "online" && sb) {
+        const patch = match.isP1
+          ? { p1_score: match.p1Score, p1_time_left: Math.round(match.p1Time) }
+          : { p2_score: match.p1Score, p2_time_left: Math.round(match.p1Time) };
+        await sb.from("matches").update(patch).eq("id", match.onlineId);
+      }
+
+      setTimeout(() => {
+        match.idx++;
+        if (match.idx < 8 || match.overtime) {
+          if (match.overtime && choice === q.a) return finishMatch("Sudden Death Winner!");
+          renderQuestion();
+        } else {
+          if (match.p1Score === match.p2Score && Math.abs(match.p1Time - match.p2Time) < 0.2) {
+            match.overtime = true;
+            renderQuestion();
+          } else {
+            finishMatch("8 Questions Complete!");
+          }
+        }
+      }, 650);
+    }
+
+    function usePowerup(type) {
+      if (type === "5050") {
+        document.getElementById("pu5050").disabled = true;
+        const q = match.deck[match.idx % match.deck.length];
+        let hidden = 0;
+        document.querySelectorAll(".opt-btn").forEach((b, i) => {
+          if (i !== q.a && hidden < 2) { b.style.visibility = "hidden"; hidden++; }
+        });
+      } else if (type === "double") {
+        document.getElementById("puDouble").disabled = true;
+        doubleActive = true;
+      } else if (type === "freeze") {
+        document.getElementById("puFreeze").disabled = true;
+        freezeUntil = Date.now() + 5000;
+      }
+    }
+
+    async function finishMatch(reason) {
+      clearInterval(timerInt);
+      const won = match.p1Time > 0 && (match.p1Score > match.p2Score || (match.p1Score === match.p2Score && match.p1Time > match.p2Time));
+      const eloDelta = won ? 25 : -15;
+      profile.elo = Math.max(100, profile.elo + eloDelta);
+      if (won) profile.wins++; else profile.losses++;
+      updateHud();
+
+      if (sb && profile.id) {
+        await sb.from("profiles").update({ elo: profile.elo, wins: profile.wins, losses: profile.losses }).eq("id", profile.id);
+      }
+      alert(`${reason}\n${won ? "VICTORY!" : "DEFEAT"}\nYou: ${match.p1Score} pts (${match.p1Time.toFixed(1)}s) vs ${match.oppName}: ${match.p2Score} pts\nElo: ${eloDelta >= 0 ? "+" + eloDelta : eloDelta} -> ${profile.elo}`);
+      match = null;
+      showView("home");
+    }
+
+    async function loadLeaderboard() {
+      const body = document.getElementById("lbBody");
+      let rows = [
+        { username: "NairobiGrandmaster", country: "🇰🇪", avatar: "⚡", elo: 3120, wins: 142, losses: 19 },
+        { username: "BlitzQueen_KE", country: "🇰🇪", avatar: "🔥", elo: 1480, wins: 68, losses: 21 },
+        { username: "LagosLightning", country: "🇳🇬", avatar: "🎯", elo: 1120, wins: 54, losses: 24 }
+      ];
+      if (sb) {
+        const { data } = await sb.from("profiles").select("*").order("elo", { ascending: false }).limit(50);
+        if (data && data.length) rows = data;
+      }
+      body.innerHTML = rows.map((r, i) => {
+        const t = getTier(r.elo);
+        return `<tr><td>#${i + 1}</td><td>${r.avatar} ${r.username} ${r.country}</td><td><span class="badge ${t.cls}">${t.tag}</span></td><td><strong>${r.elo}</strong></td><td>${r.wins}W / ${r.losses}L</td></tr>`;
+      }).join("");
+    }
+
+    updateHud();
+  </script>
+</body>
+</html>
